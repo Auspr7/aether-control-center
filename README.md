@@ -73,8 +73,8 @@ aether
 
 İndirdiğiniz `aether-v1.0.0-linux.tar.gz` arşivini açıp `./install.sh` çalıştırın:
 ```bash
-tar -xzf aether-v1.0.0-linux.tar.gz
-cd aether-v1.0.0
+tar -xzf aether-v1.0.1-linux.tar.gz
+cd aether-v1.0.1
 ./install.sh
 ```
 
@@ -85,6 +85,7 @@ cd aether-v1.0.0
 | `aether` | Ana Kontrol Merkezi penceresi |
 | `Alt+Z` (KDE) / `aether-hud` | Oyun İçi Wayland HUD aç / kapat |
 | `aether-crosshair` | Oyun İçi Nişangah katmanı aç / kapat |
+| `aether --quit` | Arka plandaki Aether sürecini tamamen kapat |
 | `aether run -- %command%` | Steam başlatma sarmalayıcısı |
 
 ---

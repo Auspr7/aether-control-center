@@ -268,6 +268,7 @@ class AetherWindow(Gtk.ApplicationWindow):
         self.tray = TrayService(
             on_toggle_window=self._toggle_window_visibility,
             on_toggle_hud=self._toggle_hud,
+            on_quit=self.force_quit,
         )
         self.tray.start()
 
@@ -342,6 +343,7 @@ class AetherWindow(Gtk.ApplicationWindow):
         if self.get_visible():
             self.set_visible(False)
         else:
+            self.set_visible(True)
             self.present()
 
     def _on_key_pressed(self, _ctrl, keyval, _keycode, state) -> bool:
@@ -474,7 +476,10 @@ class AetherWindow(Gtk.ApplicationWindow):
         self.recorder.cleanup()
         self.audio.cleanup()
         self.tray.stop()
-        self.close()
+        app = self.get_application()
+        self.destroy()
+        if app is not None:
+            app.quit()
 
     def _on_close(self, _win) -> bool:
         if not self._quitting and self.config.minimize_to_tray:

@@ -4,6 +4,7 @@
 Usage:
   aether.py                              Launch main GUI
   aether.py --hud                        Toggle Wayland Layer-Shell in-game HUD
+  aether.py --quit                       Quit any running background Aether instance
   aether.py run [--game ID] -- <cmd...>  Launch a game with Mode, DLSS, Enchant & FPS Boosters
 """
 
@@ -151,6 +152,27 @@ def _run_crosshair() -> int:
     return AetherCrosshairApp().run([])
 
 
+def _quit_running() -> int:
+    import signal
+
+    my_pid = os.getpid()
+    killed = 0
+    try:
+        out = subprocess.check_output(["pgrep", "-f", "aether\\.py"], text=True, stderr=subprocess.DEVNULL)
+        for line in out.splitlines():
+            try:
+                pid = int(line.strip())
+                if pid != my_pid:
+                    os.kill(pid, signal.SIGTERM)
+                    killed += 1
+            except Exception:
+                pass
+    except Exception:
+        pass
+    print(f"Aether arka plan süreci kapatıldı ({killed} işlem)." if killed else "Çalışan Aether süreci bulunamadı.")
+    return 0
+
+
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "run":
         return _run_game_wrapper(sys.argv[2:])
@@ -158,6 +180,8 @@ def main() -> int:
         return _run_hud()
     if len(sys.argv) > 1 and sys.argv[1] == "--crosshair":
         return _run_crosshair()
+    if len(sys.argv) > 1 and sys.argv[1] == "--quit":
+        return _quit_running()
 
     import gi
 
@@ -173,9 +197,9 @@ def main() -> int:
             super().__init__(application_id=APP_ID)
 
         def do_activate(self) -> None:
-            win = self.props.active_window
-            if not win:
-                win = AetherWindow(self)
+            windows = self.get_windows()
+            win = windows[0] if windows else AetherWindow(self)
+            win.set_visible(True)
             win.present()
 
     return AetherApplication().run(sys.argv)

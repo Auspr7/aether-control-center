@@ -1,5 +1,5 @@
 pkgname=aether-control-center
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Universal Linux Gaming Control Center (GTK4 + Wayland HUD, GameVisual, Enchant, DLSS/LSFG, SCX)"
 arch=('any')
