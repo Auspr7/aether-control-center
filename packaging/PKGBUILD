@@ -1,0 +1,53 @@
+pkgname=aether-control-center
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Universal Linux Gaming Control Center (GTK4 + Wayland HUD, GameVisual, Enchant, DLSS/LSFG, SCX)"
+arch=('any')
+url="https://github.com/Auspr7/aether-control-center"
+license=('MIT')
+depends=(
+  'python'
+  'python-gobject'
+  'python-psutil'
+  'gtk4'
+  'gtk4-layer-shell'
+)
+optdepends=(
+  'asusctl: ASUS ROG/TUF fan curve, Aura RGB and battery bypass controls'
+  'scx-scheds: CachyOS sched_ext gaming CPU schedulers'
+  'power-profiles-daemon: Power Saver / Balanced / Performance switching'
+  'gamemode: GameMode process priority boost'
+  'gamescope: Micro-compositor FSR scaling and frame pacing'
+  'mangohud: In-game FPS and telemetry overlay'
+  'vkbasalt: Post-processing sharpening and color vibrance'
+  'gpu-screen-recorder: Hardware-accelerated Instant Replay and capture'
+)
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "$srcdir"
+  install -dm755 "$pkgdir/opt/aether" "$pkgdir/usr/bin" "$pkgdir/usr/share/applications"
+  cp -a aether aether.py launch.sh setup_permissions.sh "$pkgdir/opt/aether/"
+  chmod +x "$pkgdir/opt/aether/aether.py" "$pkgdir/opt/aether/launch.sh" "$pkgdir/opt/aether/setup_permissions.sh"
+
+  ln -s /opt/aether/launch.sh "$pkgdir/usr/bin/aether"
+
+  cat > "$pkgdir/usr/bin/aether-hud" <<'EOF'
+#!/usr/bin/env bash
+exec /opt/aether/launch.sh --hud "$@"
+EOF
+  chmod +x "$pkgdir/usr/bin/aether-hud"
+
+  cat > "$pkgdir/usr/share/applications/aether.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Aether Kontrol Merkezi
+Comment=Universal Linux Gaming & Performance Control Center
+Exec=/usr/bin/aether
+Icon=preferences-system-performance
+Terminal=false
+Categories=System;Settings;Game;
+StartupNotify=true
+EOF
+}
