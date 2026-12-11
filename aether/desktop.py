@@ -123,6 +123,16 @@ X-KDE-Shortcuts={shortcut}
                 None,
             )
             action_id = ["aether-hud.desktop", "_launch", "Aether HUD", "Aether HUD"]
+            try:
+                proxy.call_sync(
+                    "doRegister",
+                    GLib.Variant("(as)", (action_id,)),
+                    Gio.DBusCallFlags.NONE,
+                    -1,
+                    None,
+                )
+            except Exception:
+                pass
             proxy.call_sync(
                 "setShortcut",
                 GLib.Variant("(asaiu)", (action_id, [qt_code], 4)),
