@@ -122,6 +122,51 @@ ALL_DEPS: dict[str, DepSpec] = {
         pkg_fedora="spectacle",
         pkg_debian="grim",
     ),
+    "tor": DepSpec(
+        id="tor",
+        name="Tor Ağı (Anonim Yönlendirme)",
+        desc="Hayalet Mod için sistem geneli 3 katmanlı şifreli Tor ağı ve Tor DNS",
+        check_cmds=("tor",),
+        pkg_arch="tor",
+        pkg_fedora="tor",
+        pkg_debian="tor",
+    ),
+    "wireguard-tools": DepSpec(
+        id="wireguard-tools",
+        name="WireGuard Araçları (wg-quick)",
+        desc="Kalkan Modu (yüksek hızlı dengeli VPN tüneli) için gerekli",
+        check_cmds=("wg-quick",),
+        pkg_arch="wireguard-tools",
+        pkg_fedora="wireguard-tools",
+        pkg_debian="wireguard-tools",
+    ),
+    "macchanger": DepSpec(
+        id="macchanger",
+        name="MAC Adresi Değiştirici",
+        desc="Kalkan ve Hayalet modlarında ağ kartı MAC kimliğini rastgeleleştirir",
+        check_cmds=("macchanger",),
+        pkg_arch="macchanger",
+        pkg_fedora="macchanger",
+        pkg_debian="macchanger",
+    ),
+    "bubblewrap": DepSpec(
+        id="bubblewrap",
+        name="Bubblewrap (Sandbox)",
+        desc="Şüpheli linkler için gerçek ev dizinini ve tokenları gizleyen izole tarayıcı sandbox'ı",
+        check_cmds=("bwrap",),
+        pkg_arch="bubblewrap",
+        pkg_fedora="bubblewrap",
+        pkg_debian="bubblewrap",
+    ),
+    "torbrowser-launcher": DepSpec(
+        id="torbrowser-launcher",
+        name="Tor Browser Başlatıcı",
+        desc="Resmi Tor Browser'ı imzalı olarak indirip doğrulayan başlatıcı",
+        check_cmds=("torbrowser-launcher",),
+        pkg_arch="torbrowser-launcher",
+        pkg_fedora="torbrowser-launcher",
+        pkg_debian="torbrowser-launcher",
+    ),
 }
 
 
@@ -131,6 +176,7 @@ FEATURE_DEPS: dict[str, tuple[str, ...]] = {
     "enchant": ("gamescope", "vkbasalt"),
     "media_audio": ("gpu-screen-recorder", "pipewire", "screenshot"),
     "modes": ("power-profiles-daemon", "gamemode"),
+    "stealth": ("tor", "wireguard-tools", "macchanger", "bubblewrap"),
 }
 
 
@@ -139,6 +185,7 @@ FEATURE_TITLES: dict[str, str] = {
     "enchant": "Enchant & FPS Motoru",
     "media_audio": "Ses, Kayıt & Anlık Klip",
     "modes": "Performans Kipleri",
+    "stealth": "Gizlilik & Anonimlik Merkezi",
 }
 
 

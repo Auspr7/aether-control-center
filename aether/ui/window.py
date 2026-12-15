@@ -35,6 +35,7 @@ from aether.ui.pages.media_audio_page import MediaAudioPage
 from aether.ui.pages.modes import ModesPage
 from aether.ui.pages.sessions_page import SessionsPage
 from aether.ui.pages.settings import SettingsPage
+from aether.ui.pages.stealth_page import StealthPage
 
 LAUNCH_SH = Path(__file__).resolve().parents[2] / "launch.sh"
 
@@ -52,6 +53,7 @@ class AetherWindow(Gtk.ApplicationWindow):
         self._dismissed_dep_tabs: set[str] = set()
         self._quitting = False
         self._auto_switched = False
+        self._stealth_mode = "daily"
 
         # Theme Manager (live KDE Plasma / Hyprland sync)
         self.theme_manager = ThemeManager(on_change=self._on_theme_changed)
@@ -73,6 +75,9 @@ class AetherWindow(Gtk.ApplicationWindow):
         self.hdr_gv_pill = Gtk.Label(label="Ekran: Default")
         self.hdr_gv_pill.add_css_class("aether-header-pill")
 
+        self.hdr_stealth_pill = Gtk.Label(label="Ağ: Günlük")
+        self.hdr_stealth_pill.add_css_class("aether-header-pill")
+
         self.hdr_game_pill = Gtk.Label(label="")
         self.hdr_game_pill.add_css_class("aether-pill")
         self.hdr_game_pill.add_css_class("aether-pill-accent2")
@@ -85,6 +90,7 @@ class AetherWindow(Gtk.ApplicationWindow):
 
         header.pack_start(self.hdr_mode_pill)
         header.pack_start(self.hdr_gv_pill)
+        header.pack_start(self.hdr_stealth_pill)
         header.pack_end(hud_quick_btn)
         header.pack_end(self.hdr_game_pill)
         self.set_titlebar(header)
@@ -128,6 +134,9 @@ class AetherWindow(Gtk.ApplicationWindow):
         self._add_nav_btn(sidebar, "media_audio", "🎙  Ses, Kayıt & Klip")
         self._add_nav_btn(sidebar, "sessions", "◔  Oturum Raporları")
         self._add_nav_btn(sidebar, "hud", "◫  Oyun İçi HUD")
+
+        self._add_nav_section(sidebar, "GİZLİLİK & GÜVENLİK")
+        self._add_nav_btn(sidebar, "stealth", "🛡  Gizlilik & Anonimlik")
 
         spacer = Gtk.Box()
         spacer.set_vexpand(True)
@@ -217,6 +226,11 @@ class AetherWindow(Gtk.ApplicationWindow):
             config=self.config,
             on_changed=self._on_config_changed,
         )
+        self.stealth_page = StealthPage(
+            config=self.config,
+            on_config_changed=self._on_config_changed,
+            on_stealth_status_changed=self._on_stealth_status_changed,
+        )
         self.settings_page = SettingsPage(
             config=self.config,
             theme_manager=self.theme_manager,
@@ -234,6 +248,7 @@ class AetherWindow(Gtk.ApplicationWindow):
         self.stack.add_named(self.media_audio_page, "media_audio")
         self.stack.add_named(self.sessions_page, "sessions")
         self.stack.add_named(self.hud_page, "hud")
+        self.stack.add_named(self.stealth_page, "stealth")
         self.stack.add_named(self.settings_page, "settings")
 
         content.append(self.stack)
@@ -292,6 +307,8 @@ class AetherWindow(Gtk.ApplicationWindow):
         self.stack.set_visible_child_name(page_id)
         for pid, btn in self._nav_buttons.items():
             btn.add_css_class("active") if pid == page_id else btn.remove_css_class("active")
+        if page_id == "stealth" and hasattr(self, "stealth_page"):
+            self.stealth_page.sync_ui()
 
         if (
             page_id in FEATURE_TITLES
@@ -329,8 +346,24 @@ class AetherWindow(Gtk.ApplicationWindow):
         gv = GAMEVISUAL_MODES.get(self.config.gamevisual_mode, GAMEVISUAL_MODES["default"])
         self.hdr_mode_pill.set_text(f"Kip: {mode.title}")
         self.hdr_gv_pill.set_text(f"Ekran: {gv.title}")
+        stealth_lbl = {
+            "daily": "Ağ: Günlük",
+            "shield": "🛡 Ağ: Kalkan (WG)",
+            "ghost": "👻 Ağ: Hayalet (Tor)",
+        }.get(self._stealth_mode, "Ağ: Günlük")
+        self.hdr_stealth_pill.set_text(stealth_lbl)
         if hasattr(self, "tray"):
-            self.tray.set_tooltip(f"Kip: {mode.title} • GameVisual: {gv.title}")
+            self.tray.set_tooltip(f"Kip: {mode.title} • Ekran: {gv.title} • {stealth_lbl}")
+
+    def _on_stealth_status_changed(self, status: dict) -> None:
+        self._stealth_mode = str(status.get("mode", "daily"))
+        self.hdr_stealth_pill.remove_css_class("aether-pill-accent2")
+        self.hdr_stealth_pill.remove_css_class("aether-pill-warn")
+        if self._stealth_mode == "shield":
+            self.hdr_stealth_pill.add_css_class("aether-pill-accent2")
+        elif self._stealth_mode == "ghost":
+            self.hdr_stealth_pill.add_css_class("aether-pill-warn")
+        self._sync_header_pills()
 
     def _toggle_hud(self) -> None:
         subprocess.Popen(

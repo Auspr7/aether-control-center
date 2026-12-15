@@ -1,7 +1,7 @@
 pkgname=aether-control-center
-pkgver=1.0.1
+pkgver=1.1.0
 pkgrel=1
-pkgdesc="Universal Linux Gaming Control Center (GTK4 + Wayland HUD, GameVisual, Enchant, DLSS/LSFG, SCX)"
+pkgdesc="Universal Linux Gaming Control Center & Stealth Engine (GTK4 + Wayland HUD, GameVisual, Enchant, DLSS/LSFG, SCX)"
 arch=('any')
 url="https://github.com/Auspr7/aether-control-center"
 license=('MIT')
@@ -21,6 +21,11 @@ optdepends=(
   'mangohud: In-game FPS and telemetry overlay'
   'vkbasalt: Post-processing sharpening and color vibrance'
   'gpu-screen-recorder: Hardware-accelerated Instant Replay and capture'
+  'tor: Ghost Mode system-wide Tor transparent proxy'
+  'wireguard-tools: Shield Mode WireGuard VPN with Kill-Switch'
+  'nftables: Firewall rules for Stealth Kill-Switch and Tor Ghost Mode'
+  'macchanger: MAC address randomization for Stealth modes'
+  'bubblewrap: Isolated Sandbox browser protection'
 )
 source=("${pkgname}-${pkgver}.tar.gz")
 sha256sums=('SKIP')
@@ -28,8 +33,8 @@ sha256sums=('SKIP')
 package() {
   cd "$srcdir"
   install -dm755 "$pkgdir/opt/aether" "$pkgdir/usr/bin" "$pkgdir/usr/share/applications"
-  cp -a aether aether.py launch.sh setup_permissions.sh "$pkgdir/opt/aether/"
-  chmod +x "$pkgdir/opt/aether/aether.py" "$pkgdir/opt/aether/launch.sh" "$pkgdir/opt/aether/setup_permissions.sh"
+  cp -a aether aether.py aether_stealth_helper.py launch.sh setup_permissions.sh "$pkgdir/opt/aether/"
+  chmod +x "$pkgdir/opt/aether/aether.py" "$pkgdir/opt/aether/aether_stealth_helper.py" "$pkgdir/opt/aether/launch.sh" "$pkgdir/opt/aether/setup_permissions.sh"
 
   ln -s /opt/aether/launch.sh "$pkgdir/usr/bin/aether"
 

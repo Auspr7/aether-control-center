@@ -29,7 +29,8 @@ polkit.addRule(function(action, subject) {
         "org.scx.loader.",
         "org.sched_ext.scxcli.",
         "org.freedesktop.UPower.PowerProfiles.",
-        "com.feralinteractive.GameMode."
+        "com.feralinteractive.GameMode.",
+        "org.aether.stealth."
     ];
     for (var i = 0; i < allowedPrefixes.length; i++) {
         if (action.id.indexOf(allowedPrefixes[i]) === 0) {

@@ -29,6 +29,8 @@
   - `gtk4-layer-shell` ile doğrudan oyun üstüne binen saydam 3 sekmeli HUD ve tıklama geçiren Crosshair katmanı.
 - **Anlık Klip (Instant Replay), PipeWire Mikrofon Gürültü Engelleme & Oturum Raporları:**
   - `gpu-screen-recorder` ile düşük FPS kayıplı klip kaydı, PipeWire WebRTC gürültü engelleme + EQ, otomatik Rahatsız Etme (DND) ve oyun oturumu termal/güç kayıtları.
+- **Gizlilik & Anonimlik Merkezi (Stealth Engine):**
+  - 3 modlu ağ gizliliği (**Günlük Mod**, **Kalkan Modu — WireGuard + Kill-Switch**, **Hayalet Mod — Tor Tüm Sistem + MAC Rastgeleleştirme + DNS/IPv6 Koruması**) ve izole sandbox tarayıcı (`bubblewrap` / `firejail`).
 - **8 Dahili Tema:**
   - *Sistem Teması, True OLED (Saf Siyah), Saf Beyaz, Şeffaf Cam, ROG Crimson, Nord Frost, Zümrüt Dark, Obsidyen & Altın* + canlı KDE Plasma / Hyprland tema senkronu.
 
@@ -71,10 +73,10 @@ aether
 
 ### 3. `.tar.gz` Paketi ile Kurulum
 
-İndirdiğiniz `aether-v1.0.0-linux.tar.gz` arşivini açıp `./install.sh` çalıştırın:
+İndirdiğiniz `aether-v1.1.0-linux.tar.gz` arşivini açıp `./install.sh` çalıştırın:
 ```bash
-tar -xzf aether-v1.0.1-linux.tar.gz
-cd aether-v1.0.1
+tar -xzf aether-v1.1.0-linux.tar.gz
+cd aether-v1.1.0
 ./install.sh
 ```
 

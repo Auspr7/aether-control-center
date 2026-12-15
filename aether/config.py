@@ -101,6 +101,14 @@ class AetherConfig:
     crosshair_gap: int = 3
     auto_dnd_enabled: bool = True
 
+    # Privacy & Anonymity Center (3-Mode Network Stealth)
+    stealth_passive_shield: bool = False
+    stealth_wg_profile: str = ""
+    stealth_tor_bridge: str = "none"       # none | snowflake | obfs4
+    stealth_allow_lan: bool = False
+    stealth_randomize_mac: bool = False
+    stealth_pause_tailscale_in_shield: bool = True
+
     # First-launch universal system wizard
     first_run_done: bool = False
 
