@@ -92,6 +92,18 @@ cd aether-v1.1.0
 
 ---
 
+## Windows 10 / 11 Sürümü (v1.1.0)
+
+Windows 10/11 bilgisayarlar için tüm özellikleriyle birebir uyarlanmış PySide6 sürümü [`windows/`](windows/) klasöründe ve [Releases](https://github.com/Auspr7/aether-control-center/releases/tag/v1.1.0) sayfasındaki `aether-v1.1.0-windows.zip` dosyasında yer alır:
+
+1. `aether-v1.1.0-windows.zip` arşivini klasöre çıkarın.
+2. `install.bat` dosyasını çalıştırın (PySide6/psutil kurar ve Masaüstüne `Aether Kontrol Merkezi` kısayolu ekler).
+3. `Alt+Z` ile tüm Windows oyunları üzerinde çalışan HUD'u açıp kapatabilirsiniz.
+
+Detaylar için: [`windows/README.md`](windows/README.md)
+
+---
+
 ## Kaldırma (Uninstall)
 
 ```bash
