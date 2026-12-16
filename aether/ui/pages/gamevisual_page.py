@@ -153,29 +153,26 @@ class GameVisualPage(Gtk.ScrolledWindow):
         panel_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         panel_card.add_css_class("aether-card")
 
+        pt_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         pt = Gtk.Label(label="Panel & Tazeleme Hızı", xalign=0.0)
         pt.add_css_class("aether-section-title")
-        panel_card.append(pt)
+        pt.set_hexpand(True)
+        ref_disp_btn = Gtk.Button(label="Yenile")
+        ref_disp_btn.add_css_class("aether-ghost-btn")
+        ref_disp_btn.set_cursor_from_name("pointer")
+        ref_disp_btn.connect("clicked", lambda _b: self._reload_display_modes())
+        pt_hdr.append(pt)
+        pt_hdr.append(ref_disp_btn)
+        panel_card.append(pt_hdr)
 
-        hz_lbl = Gtk.Label(label=f"Panel Güç Tasarrufu / Oyun Tazeleme Hızı ({prof.native_res})", xalign=0.0)
-        hz_lbl.add_css_class("aether-muted")
-        panel_card.append(hz_lbl)
+        self.hz_lbl = Gtk.Label(label=f"Panel Güç Tasarrufu / Oyun Tazeleme Hızı ({prof.monitor_name} • {prof.native_res})", xalign=0.0)
+        self.hz_lbl.add_css_class("aether-muted")
+        panel_card.append(self.hz_lbl)
 
-        hz_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        hz_row.set_homogeneous(True)
-        hz_choices = (
-            ((prof.max_hz, f"{prof.max_hz} Hz (Oyun)"), (prof.low_hz, f"{prof.low_hz} Hz (Pil Tasarrufu)"))
-            if prof.max_hz != prof.low_hz
-            else ((prof.max_hz, f"{prof.max_hz} Hz (Doğal)"),)
-        )
-        for hz, txt in hz_choices:
-            b = Gtk.Button(label=txt)
-            b.add_css_class("aether-ghost-btn")
-            b.set_cursor_from_name("pointer")
-            b.connect("clicked", lambda _btn, val=hz: self._set_hz(val))
-            self._hz_btns[hz] = b
-            hz_row.append(b)
-        panel_card.append(hz_row)
+        self.hz_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.hz_row.set_homogeneous(True)
+        self._populate_hz_buttons(prof)
+        panel_card.append(self.hz_row)
 
         br_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         br_t = Gtk.Label(label="Ekran Parlaklığı", xalign=0.0)
@@ -244,6 +241,33 @@ class GameVisualPage(Gtk.ScrolledWindow):
             GLib.idle_add(lambda: (self.status_pill.set_text(msg), False)[1])
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _populate_hz_buttons(self, prof) -> None:
+        child = self.hz_row.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling()
+            self.hz_row.remove(child)
+            child = nxt
+        self._hz_btns.clear()
+        hz_choices = (
+            ((prof.max_hz, f"{prof.max_hz} Hz (Oyun)"), (prof.low_hz, f"{prof.low_hz} Hz (Pil Tasarrufu)"))
+            if prof.max_hz != prof.low_hz
+            else ((prof.max_hz, f"{prof.max_hz} Hz (Doğal)"),)
+        )
+        for hz, txt in hz_choices:
+            b = Gtk.Button(label=txt)
+            b.add_css_class("aether-ghost-btn")
+            b.set_cursor_from_name("pointer")
+            b.connect("clicked", lambda _btn, val=hz: self._set_hz(val))
+            self._hz_btns[hz] = b
+            self.hz_row.append(b)
+
+    def _reload_display_modes(self) -> None:
+        from aether.sysinfo import get_system_profile
+        prof = get_system_profile(refresh=True)
+        self.hz_lbl.set_text(f"Panel Güç Tasarrufu / Oyun Tazeleme Hızı ({prof.monitor_name} • {prof.native_res})")
+        self._populate_hz_buttons(prof)
+        self._refresh_display_state()
 
     def _set_hz(self, hz: int) -> None:
         def _worker() -> None:

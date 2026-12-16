@@ -10,7 +10,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 from aether.config import AetherConfig
 from aether.dlss import build_dlss_env
 from aether.enchant import build_enchant_and_fps_env, build_gamescope_prefix
-from aether.gamevisual import set_refresh_rate
+from aether.gamevisual import get_display_info, set_refresh_rate
 from aether.performance import (
     AURA_COLORS,
     AURA_EFFECTS,
@@ -61,6 +61,7 @@ class DashboardPage(Gtk.ScrolledWindow):
         self._bat_buttons: dict[int, Gtk.Button] = {}
         self._kbd_buttons: dict[str, Gtk.Button] = {}
         self._scx_buttons: dict[str, Gtk.Button] = {}
+        self._hz_buttons: dict[int, Gtk.Button] = {}
         self._syncing_switches = False
         self._cur_asus_profile = "Balanced"
         self._bypass_active = False
@@ -371,14 +372,17 @@ class DashboardPage(Gtk.ScrolledWindow):
         b_hi = Gtk.Button(label=f"{prof.max_hz} Hz Oyun")
         b_hi.add_css_class("aether-ghost-btn")
         b_hi.set_cursor_from_name("pointer")
-        b_hi.connect("clicked", lambda _b, hz=prof.max_hz: self._run_hw(lambda: set_refresh_rate(hz), f"Panel: {hz} Hz"))
+        b_hi.connect("clicked", lambda _b, hz=prof.max_hz: self._click_hz(hz))
         b_lo = Gtk.Button(label=f"{prof.low_hz} Hz Tasarruf")
         b_lo.add_css_class("aether-ghost-btn")
         b_lo.set_cursor_from_name("pointer")
-        b_lo.connect("clicked", lambda _b, hz=prof.low_hz: self._run_hw(lambda: set_refresh_rate(hz), f"Panel: {hz} Hz"))
+        b_lo.connect("clicked", lambda _b, hz=prof.low_hz: self._click_hz(hz))
+        self._hz_buttons[prof.max_hz] = b_hi
+        self._hz_buttons[prof.low_hz] = b_lo
         disp_row.append(b_hi)
         disp_row.append(b_lo)
         disp_row.set_visible(prof.max_hz != prof.low_hz)
+        self.disp_row = disp_row
         right_card.append(disp_row)
 
         self.od_switch = Gtk.Switch()
@@ -641,6 +645,28 @@ class DashboardPage(Gtk.ScrolledWindow):
         self.launch_lbl.set_text(" ".join(parts))
         self.copy_btn.set_label("Kopyala")
 
+    def _click_hz(self, hz: int) -> None:
+        self._sync_hz_buttons(hz)
+        self._run_hw(lambda: set_refresh_rate(hz), f"Panel: {hz} Hz")
+
+    def _sync_hz_buttons(self, active_hz: int) -> None:
+        for hval, btn in self._hz_buttons.items():
+            if hval == active_hz:
+                btn.add_css_class("aether-action-btn")
+                btn.remove_css_class("aether-ghost-btn")
+            else:
+                btn.remove_css_class("aether-action-btn")
+                btn.add_css_class("aether-ghost-btn")
+
+    def _refresh_hz_async(self) -> None:
+        def _w() -> None:
+            info = get_display_info()
+            hz = int(info.get("refresh_hz") or 0)
+            if hz > 0:
+                GLib.idle_add(lambda: (self._sync_hz_buttons(hz), False)[1])
+
+        threading.Thread(target=_w, daemon=True).start()
+
     def _sync_asus_extras(self) -> None:
         for fid, b in self._fan_curve_buttons.items():
             if fid == self._config.fan_curve_preset:
@@ -677,6 +703,7 @@ class DashboardPage(Gtk.ScrolledWindow):
             self.status_lbl.set_text(f"Aktif: {mode.title}")
         self.perm_banner.set_visible(not are_permissions_installed())
         self._sync_asus_extras()
+        self._refresh_hz_async()
         self._refresh_launch_preview()
 
     def update_metrics(self, m: SystemMetrics) -> None:

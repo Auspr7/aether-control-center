@@ -42,7 +42,11 @@ polkit.addRule(function(action, subject) {
 
 
 def are_permissions_installed() -> bool:
-    return POLKIT_RULE_PATH.exists()
+    return (
+        POLKIT_RULE_PATH.exists()
+        or Path("/usr/share/polkit-1/actions/org.aether.stealth.policy").is_file()
+        or Path("/usr/local/libexec/aether-stealth-helper").is_file()
+    )
 
 
 def install_permissions_async(on_done: Callable[[bool, str], None]) -> None:

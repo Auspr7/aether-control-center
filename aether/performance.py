@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from aether.config import CONFIG_DIR
 from aether.permissions import are_permissions_installed
+
+BATTERY_FLAG_FILE = CONFIG_DIR / ".battery_tweaks_active"
 
 
 @dataclass(frozen=True)
@@ -273,16 +276,21 @@ def set_scx_scheduler(enable: bool, sched: str = "lavd", force: bool = False) ->
 _battery_tweaks_active = False
 
 
-def _apply_battery_tweaks(enable: bool) -> list[str]:
-    """Apply or restore display, Hyprland & RGB tweaks for Uzun Pil mode."""
+def _apply_battery_tweaks(enable: bool, mode_id: str = "default") -> list[str]:
+    """Apply or restore display, Hyprland & RGB tweaks for Uzun Pil mode (persisted across restarts)."""
     global _battery_tweaks_active
     from aether.sysinfo import get_system_profile
 
-    prof = get_system_profile()
+    prof = get_system_profile(refresh=True)
     notes: list[str] = []
 
     if enable:
         _battery_tweaks_active = True
+        try:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            BATTERY_FLAG_FILE.write_text("1", encoding="utf-8")
+        except Exception:
+            pass
         set_power_profile("power-saver")
         ok_kbd, _ = set_kbd_brightness("off")
         if ok_kbd:
@@ -318,19 +326,33 @@ def _apply_battery_tweaks(enable: bool) -> list[str]:
                 ok_low, _ = set_refresh_rate(prof.low_hz)
                 if ok_low:
                     notes.append(f"Panel {prof.low_hz}Hz")
-    elif _battery_tweaks_active:
-        _battery_tweaks_active = False
-        if prof.low_hz < prof.max_hz:
-            if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-                ok_rel, _ = _run_cmd(["hyprctl", "reload"])
-                if ok_rel:
-                    notes.append(f"{prof.max_hz}Hz + Hyprland Geri Yüklendi")
-            else:
-                from aether.gamevisual import set_refresh_rate
-                set_refresh_rate(prof.max_hz)
-                notes.append(f"{prof.max_hz}Hz Geri Yüklendi")
-        if prof.has_asusctl:
-            set_kbd_brightness("low")
+    else:
+        was_active = _battery_tweaks_active or BATTERY_FLAG_FILE.exists()
+        need_perf_hz = False
+        if prof.low_hz < prof.max_hz and mode_id in ("performance", "low_fps", "ultra"):
+            from aether.gamevisual import get_display_info
+            cur_hz = int(get_display_info().get("refresh_hz") or prof.max_hz)
+            if cur_hz < prof.max_hz:
+                need_perf_hz = True
+
+        if was_active or need_perf_hz:
+            _battery_tweaks_active = False
+            try:
+                BATTERY_FLAG_FILE.unlink(missing_ok=True)
+            except Exception:
+                pass
+            if prof.low_hz < prof.max_hz:
+                if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+                    ok_rel, _ = _run_cmd(["hyprctl", "reload"])
+                    if ok_rel:
+                        notes.append(f"{prof.max_hz}Hz + Hyprland Geri Yüklendi")
+                else:
+                    from aether.gamevisual import set_refresh_rate
+                    ok_hi, _ = set_refresh_rate(prof.max_hz)
+                    if ok_hi:
+                        notes.append(f"{prof.max_hz}Hz Geri Yüklendi")
+            if was_active and prof.has_asusctl:
+                set_kbd_brightness("low")
 
     return notes
 
@@ -448,7 +470,7 @@ def apply_performance_mode_async(
             elif shutil.which("asusctl") and msg_asus:
                 notes.append(f"ASUS: {msg_asus[:36]}")
 
-        notes.extend(_apply_battery_tweaks(mode.id == "battery"))
+        notes.extend(_apply_battery_tweaks(mode.id == "battery", mode_id=mode.id))
 
         if are_permissions_installed():
             ok_scx, _ = set_scx_scheduler(mode.use_scx_gaming, scx_sched)

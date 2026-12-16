@@ -213,28 +213,16 @@ def _detect_display(desktop: str) -> tuple[str, str, int, int, tuple[int, ...]]:
 
     if desktop == "kde" and shutil.which("kscreen-doctor"):
         try:
-            out = subprocess.check_output(
-                ["kscreen-doctor", "-o"],
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=2.5,
-            )
-            clean = re.sub(r"\x1b\[[0-9;]*m", "", out)
-            m_out = re.search(r"Output:\s+\d+\s+(\S+)", clean)
-            if m_out:
-                mon_name = m_out.group(1)
-            # Geometry or current active mode (*) gives native resolution
-            m_cur = re.search(r"(\d+x\d+)@(\d+)(?:\.\d+)?\*", clean)
-            if m_cur:
-                native_res = m_cur.group(1)
-            else:
-                m_geo = re.search(r"Geometry:\s+\S+\s+(\d+x\d+)", clean)
-                if m_geo:
-                    native_res = m_geo.group(1)
-            for m_mode in re.finditer(rf"{re.escape(native_res)}@(\d+)(?:\.\d+)?", clean):
-                hz_val = int(round(float(m_mode.group(1))))
-                if 24 <= hz_val <= 540:
-                    hz_set.add(hz_val)
+            from aether.gamevisual import get_primary_kde_output_info
+            kinfo = get_primary_kde_output_info()
+            if kinfo:
+                return (
+                    str(kinfo["output"]),
+                    str(kinfo["native_res"]),
+                    int(kinfo["max_hz"]),
+                    int(kinfo["low_hz"]),
+                    tuple(kinfo["available_hz"]),
+                )
         except Exception:
             pass
 
@@ -248,6 +236,13 @@ def _detect_display(desktop: str) -> tuple[str, str, int, int, tuple[int, ...]]:
             )
             mons = json.loads(out)
             if isinstance(mons, list) and mons:
+                mons.sort(
+                    key=lambda m: (
+                        0 if m.get("focused") else 1,
+                        0 if str(m.get("name", "")).lower().startswith("edp") else 1,
+                        -float(m.get("refreshRate") or 0),
+                    )
+                )
                 m0 = mons[0]
                 mon_name = str(m0.get("name") or mon_name)
                 w = int(m0.get("width") or 1920)

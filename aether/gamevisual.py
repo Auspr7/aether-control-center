@@ -263,10 +263,10 @@ def _build_icc_v2_bytes(mode: GameVisualMode, temp_offset: int = 0) -> bytes:
     return body + b"".join(payloads)
 
 
-def get_primary_kde_output() -> str:
-    """Detect primary display output name (e.g. eDP-1) via kscreen-doctor."""
+def parse_kscreen_outputs() -> list[dict]:
+    """Parse all outputs from `kscreen-doctor -o` cleanly for multi-monitor setups."""
     if not shutil.which("kscreen-doctor"):
-        return "eDP-1"
+        return []
     try:
         out = subprocess.check_output(
             ["kscreen-doctor", "-o"],
@@ -274,17 +274,118 @@ def get_primary_kde_output() -> str:
             text=True,
             timeout=2.5,
         )
-        clean = re.sub(r"\x1b\[[0-9;]*m", "", out)
-        m = re.search(r"Output:\s+\d+\s+(\S+)", clean)
-        if m:
-            return m.group(1)
     except Exception:
-        pass
-    return "eDP-1"
+        return []
+
+    clean = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    blocks = re.split(r"(?=^Output:\s+\d+\s+)", clean, flags=re.MULTILINE)
+    outputs: list[dict] = []
+
+    for blk in blocks:
+        m_hdr = re.match(r"^Output:\s+\d+\s+(\S+)", blk.strip())
+        if not m_hdr:
+            continue
+        name = m_hdr.group(1)
+        enabled = bool(re.search(r"^\s*enabled\b", blk, re.MULTILINE))
+        connected = bool(re.search(r"^\s*connected\b", blk, re.MULTILINE))
+        m_prio = re.search(r"^\s*priority\s+(\d+)", blk, re.MULTILINE)
+        priority = int(m_prio.group(1)) if m_prio else 99
+        is_panel = bool(re.search(r"^\s*Panel\b", blk, re.MULTILINE)) or name.lower().startswith("edp")
+
+        m_modes_line = re.search(r"^\s*Modes:\s*(.+)$", blk, re.MULTILINE)
+        modes_raw = m_modes_line.group(1) if m_modes_line else ""
+        # Match tokens like: 12:1920x1200@165.00*!
+        parsed_modes = re.findall(r"(\d+):(\d+x\d+)@(\d+(?:\.\d+)?)(\*?!?\*?)", modes_raw)
+
+        # Native resolution: preferred (!) -> Geometry -> active (*) -> 1920x1080
+        native_res = ""
+        active_hz = 0
+        for _mid, res, hz_s, flags in parsed_modes:
+            if "!" in flags:
+                native_res = res
+                break
+        if not native_res:
+            m_geo = re.search(r"Geometry:\s+\S+\s+(\d+x\d+)", blk)
+            if m_geo:
+                native_res = m_geo.group(1)
+        for _mid, res, hz_s, flags in parsed_modes:
+            if "*" in flags:
+                if not native_res:
+                    native_res = res
+                active_hz = int(round(float(hz_s)))
+                break
+        if not native_res:
+            native_res = "1920x1080"
+
+        modes_by_hz: dict[int, str] = {}
+        for mid, res, hz_s, _flags in parsed_modes:
+            if res == native_res:
+                hz_int = int(round(float(hz_s)))
+                if 24 <= hz_int <= 540 and hz_int not in modes_by_hz:
+                    modes_by_hz[hz_int] = mid
+
+        avail_hz = tuple(sorted(modes_by_hz.keys())) if modes_by_hz else ((active_hz,) if active_hz else (60,))
+        if active_hz <= 0:
+            active_hz = avail_hz[-1]
+        max_hz = avail_hz[-1]
+        low_hz = 60 if 60 in avail_hz else avail_hz[0]
+
+        m_br = re.search(r"set to\s+(\d+)%", blk)
+        brightness = int(m_br.group(1)) if m_br else 100
+
+        outputs.append(
+            {
+                "output": name,
+                "enabled": enabled,
+                "connected": connected,
+                "priority": priority,
+                "is_panel": is_panel,
+                "native_res": native_res,
+                "refresh_hz": active_hz,
+                "available_hz": avail_hz,
+                "modes_by_hz": modes_by_hz,
+                "max_hz": max_hz,
+                "low_hz": low_hz,
+                "brightness": brightness,
+            }
+        )
+
+    return outputs
+
+
+def get_primary_kde_output_info() -> dict | None:
+    """Select primary KDE display (priority 1 / built-in Panel / highest Hz)."""
+    outputs = parse_kscreen_outputs()
+    active = [o for o in outputs if o["enabled"] and o["connected"]]
+    if not active:
+        active = [o for o in outputs if o["connected"]] or outputs
+    if not active:
+        return None
+    active.sort(key=lambda o: (o["priority"], 0 if o["is_panel"] else 1, -o["max_hz"]))
+    return active[0]
+
+
+def get_primary_kde_output() -> str:
+    """Detect primary display output name (e.g. eDP-1) via kscreen-doctor."""
+    info = get_primary_kde_output_info()
+    return str(info["output"]) if info else "eDP-1"
 
 
 def get_display_info() -> dict:
-    """Read current output, native resolution, refresh rate (Hz), and brightness (%) across KDE/Hyprland."""
+    """Read primary output, native resolution, refresh rate (Hz), modes, and brightness (%)."""
+    de = get_desktop_env()
+    if de == "kde" and shutil.which("kscreen-doctor"):
+        kde_info = get_primary_kde_output_info()
+        if kde_info:
+            return {
+                "output": kde_info["output"],
+                "native_res": kde_info["native_res"],
+                "refresh_hz": kde_info["refresh_hz"],
+                "available_hz": kde_info["available_hz"],
+                "modes_by_hz": kde_info["modes_by_hz"],
+                "brightness": kde_info["brightness"],
+            }
+
     from aether.sysinfo import get_system_profile
     prof = get_system_profile()
     info: dict = {
@@ -292,31 +393,10 @@ def get_display_info() -> dict:
         "native_res": prof.native_res,
         "refresh_hz": prof.max_hz,
         "available_hz": prof.available_hz,
+        "modes_by_hz": {},
         "brightness": 100,
     }
-    de = get_desktop_env()
-    if de == "kde" and shutil.which("kscreen-doctor"):
-        try:
-            out = subprocess.check_output(
-                ["kscreen-doctor", "-o"],
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=2.5,
-            )
-            clean = re.sub(r"\x1b\[[0-9;]*m", "", out)
-            m_out = re.search(r"Output:\s+\d+\s+(\S+)", clean)
-            if m_out:
-                info["output"] = m_out.group(1)
-            m_hz = re.search(r"(\d+x\d+)@(\d+)(?:\.\d+)?\*", clean)
-            if m_hz:
-                info["native_res"] = m_hz.group(1)
-                info["refresh_hz"] = int(m_hz.group(2))
-            m_br = re.search(r"set to\s+(\d+)%", clean)
-            if m_br:
-                info["brightness"] = int(m_br.group(1))
-        except Exception:
-            pass
-    elif de == "hyprland" and shutil.which("hyprctl"):
+    if de == "hyprland" and shutil.which("hyprctl"):
         try:
             import json
             out = subprocess.check_output(
@@ -327,6 +407,13 @@ def get_display_info() -> dict:
             )
             mons = json.loads(out)
             if isinstance(mons, list) and mons:
+                mons.sort(
+                    key=lambda m: (
+                        0 if m.get("focused") else 1,
+                        0 if str(m.get("name", "")).lower().startswith("edp") else 1,
+                        -float(m.get("refreshRate") or 0),
+                    )
+                )
                 m0 = mons[0]
                 info["output"] = str(m0.get("name") or info["output"])
                 info["native_res"] = f"{int(m0.get('width', 1920))}x{int(m0.get('height', 1080))}"
@@ -337,35 +424,45 @@ def get_display_info() -> dict:
 
 
 def set_refresh_rate(hz: int) -> tuple[bool, str]:
-    """Switch primary display panel to requested Hz using dynamically detected native resolution."""
+    """Switch primary display panel to requested Hz using exact mode ID or native resolution."""
     de = get_desktop_env()
     dinfo = get_display_info()
     out_name = str(dinfo.get("output") or "eDP-1")
     res_str = str(dinfo.get("native_res") or "1920x1080")
-    mode_str = f"{res_str}@{int(hz)}"
+    target_hz = int(hz)
 
     if de == "hyprland" and shutil.which("hyprctl"):
         res = subprocess.run(
-            ["hyprctl", "keyword", "monitor", f"{out_name},{mode_str},auto,auto"],
+            ["hyprctl", "keyword", "monitor", f"{out_name},{res_str}@{target_hz},auto,auto"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             timeout=3.0,
         )
         if res.returncode == 0:
-            return True, f"Ekran tazeleme hızı: {hz} Hz ({res_str})"
+            return True, f"Ekran tazeleme hızı: {target_hz} Hz ({res_str})"
 
     if not shutil.which("kscreen-doctor"):
         return False, "kscreen-doctor bulunamadı"
+
+    modes_by_hz: dict[int, str] = dinfo.get("modes_by_hz") or {}
+    mode_token = modes_by_hz.get(target_hz)
+    if not mode_token and modes_by_hz:
+        closest = min(modes_by_hz.keys(), key=lambda k: abs(k - target_hz))
+        if abs(closest - target_hz) <= 2:
+            mode_token = modes_by_hz[closest]
+    if not mode_token:
+        mode_token = f"{res_str}@{target_hz}"
+
     res = subprocess.run(
-        ["kscreen-doctor", f"output.{out_name}.mode.{mode_str}"],
+        ["kscreen-doctor", f"output.{out_name}.mode.{mode_token}"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         timeout=4.0,
     )
     if res.returncode == 0:
-        return True, f"Ekran tazeleme hızı: {hz} Hz ({res_str})"
+        return True, f"Ekran tazeleme hızı: {target_hz} Hz ({out_name})"
     return False, (res.stderr or res.stdout or "Değiştirilemedi").strip()[:60]
 
 
@@ -390,10 +487,14 @@ def apply_gamevisual(mode_id: str = "default", temp_offset: int = 0) -> tuple[bo
     de = get_desktop_env()
 
     if de == "kde" and shutil.which("kscreen-doctor"):
-        out_name = get_primary_kde_output()
+        outputs = [o["output"] for o in parse_kscreen_outputs() if o["enabled"] and o["connected"]]
+        if not outputs:
+            outputs = [get_primary_kde_output()]
+
         if mode.id == "default" and abs(temp_offset) < 3:
+            args = ["kscreen-doctor"] + [f"output.{n}.colorProfileSource.sRGB" for n in outputs]
             res = subprocess.run(
-                ["kscreen-doctor", f"output.{out_name}.colorProfileSource.sRGB"],
+                args,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -410,12 +511,12 @@ def apply_gamevisual(mode_id: str = "default", temp_offset: int = 0) -> tuple[bo
                 old.unlink(missing_ok=True)
 
         icc_path.write_bytes(_build_icc_v2_bytes(mode, temp_offset=temp_offset))
+        args = ["kscreen-doctor"]
+        for n in outputs:
+            args.append(f"output.{n}.iccprofile.{icc_path}")
+            args.append(f"output.{n}.colorProfileSource.ICC")
         res = subprocess.run(
-            [
-                "kscreen-doctor",
-                f"output.{out_name}.iccprofile.{icc_path}",
-                f"output.{out_name}.colorProfileSource.ICC",
-            ],
+            args,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
